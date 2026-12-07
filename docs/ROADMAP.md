@@ -14,6 +14,7 @@
 - [x] Document sources, licenses and splits in `data/README.md`
 
 ## Phase 2 — Baseline models
+- [x] Benchmark code + notebook (`src/knitsense/benchmark.py`, `02_baselines.ipynb`)
 - [ ] Train PaDiM, EfficientAD-S, PatchCore on carpet and AITEX
 - [ ] Report image AUROC, pixel AUROC, CPU latency
 - [ ] Save heatmap examples

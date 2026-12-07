@@ -110,3 +110,99 @@ def defect_code_counts(category_dir) -> Counter:
     """Count defect tiles by AITEX defect code, from manifest.csv."""
     with open(Path(category_dir) / "manifest.csv") as f:
         return Counter(r["defect_code"] for r in csv.DictReader(f) if r["label"] == "defect")
+
+
+def _flatten_predictions(preds) -> list[dict]:
+    """Turn anomalib prediction batches into one dict per tile (numpy arrays)."""
+    import torch
+
+    items = []
+    for b in preds:
+        n = len(b.pred_score)
+        for i in range(n):
+            img = b.image[i].detach().float().cpu()
+            # undo normalisation for display, per channel (avoids a colour tint on grey fabric)
+            lo = img.amin(dim=(1, 2), keepdim=True)
+            hi = img.amax(dim=(1, 2), keepdim=True)
+            img = (img - lo) / (hi - lo + 1e-8)
+            amap = b.anomaly_map[i].detach().float().cpu().squeeze()
+            gt = b.gt_mask[i].detach().cpu().squeeze() if b.gt_mask is not None else torch.zeros_like(amap)
+            items.append(
+                {
+                    "image": img.permute(1, 2, 0).numpy(),
+                    "map": amap.numpy(),
+                    "gt": (gt.numpy() > 0),
+                    "score": float(b.pred_score[i]),
+                    "label": int(b.gt_label[i]),
+                    "path": str(b.image_path[i]),
+                }
+            )
+    return items
+
+
+def show_predictions(preds, title: str = "", n: int = 4):
+    """Rows: top-scoring defect tiles (hits) and top-scoring good tiles (false alarms).
+
+    Columns per tile: image · ground truth (red) · predicted anomaly heatmap.
+    """
+    items = _flatten_predictions(preds)
+    defects = sorted((x for x in items if x["label"] == 1), key=lambda x: -x["score"])[:n]
+    goods = sorted((x for x in items if x["label"] == 0), key=lambda x: -x["score"])[:n]
+    vmax = max(x["map"].max() for x in items)
+    vmin = min(x["map"].min() for x in items)
+
+    rows = [("Defect tiles with the highest scores (should light up on the red area)", defects),
+            ("Good tiles with the highest scores (false alarms)", goods)]
+    fig = plt.figure(figsize=(1.7 * 3 * n, 2.1 * len(rows) + 0.8), layout="constrained")
+    fig.suptitle(title, fontsize=13, weight="bold")
+    subfigs = fig.subfigures(len(rows), 1)
+    for sf, (name, group) in zip(subfigs, rows):
+        sf.suptitle(name, fontsize=10, x=0.01, ha="left")
+        axes = sf.subplots(1, 3 * n)
+        for k in range(n):
+            a_img, a_gt, a_map = axes[3 * k : 3 * k + 3]
+            for a in (a_img, a_gt, a_map):
+                a.axis("off")
+            if k >= len(group):
+                continue
+            x = group[k]
+            img8 = (x["image"] * 255).astype(np.uint8)
+            a_img.imshow(img8)
+            a_img.set_title(f"score {x['score']:.2f}", fontsize=8)
+            a_gt.imshow(overlay(img8, x["gt"].astype(np.uint8)))
+            a_gt.set_title("truth", fontsize=8)
+            a_map.imshow(x["map"], cmap="jet", vmin=vmin, vmax=vmax)
+            a_map.set_title("heatmap", fontsize=8)
+    plt.show()
+
+
+def show_score_histogram(preds, title: str = ""):
+    """How well do anomaly scores separate good tiles from defect tiles?"""
+    items = _flatten_predictions(preds)
+    good = [x["score"] for x in items if x["label"] == 0]
+    bad = [x["score"] for x in items if x["label"] == 1]
+    fig, ax = plt.subplots(figsize=(6, 3))
+    bins = np.linspace(min(good + bad), max(good + bad), 40)
+    ax.hist(good, bins=bins, alpha=0.6, label=f"good ({len(good)})", density=True)
+    ax.hist(bad, bins=bins, alpha=0.6, label=f"defect ({len(bad)})", density=True)
+    ax.set_xlabel("anomaly score")
+    ax.set_yticks([])
+    ax.set_title(title)
+    ax.legend(frameon=False)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    plt.tight_layout()
+    plt.show()
+
+
+def show_results_bars(df, metric: str = "image_AUROC"):
+    """Grouped bars: one group per dataset, one bar per model."""
+    pivot = df.pivot(index="dataset", columns="model", values=metric)
+    ax = pivot.plot(kind="bar", figsize=(max(6, 1.6 * len(pivot)), 3.5), width=0.8, rot=0)
+    for c in ax.containers:
+        ax.bar_label(c, fmt="%.2f", fontsize=7)
+    ax.set_ylim(0.4, 1.05)
+    ax.set_ylabel(metric)
+    ax.legend(frameon=False, ncol=len(pivot.columns))
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.tight_layout()
+    plt.show()
