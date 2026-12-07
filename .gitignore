@@ -1,0 +1,38 @@
+# Data and model artifacts
+data/raw/
+data/processed/
+*.zip
+*.tar
+*.tar.gz
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.tflite
+lightning_logs/
+results/runs/
+wandb/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.ipynb_checkpoints/
+
+# Flutter / Dart
+app/**/.dart_tool/
+app/**/build/
+app/**/.flutter-plugins
+app/**/.flutter-plugins-dependencies
+app/**/.packages
+app/**/android/local.properties
+app/**/ios/Flutter/Generated.xcconfig
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

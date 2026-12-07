@@ -1,0 +1,10 @@
+anomalib>=1.2
+torch
+torchvision
+opencv-python
+numpy
+pandas
+matplotlib
+scikit-learn
+onnx
+onnxruntime

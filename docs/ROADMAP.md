@@ -1,0 +1,46 @@
+# Roadmap
+
+## Phase 0 — Setup
+- [ ] Repository structure
+- [ ] Colab environment with Google Drive storage
+- [ ] Install anomalib and verify GPU
+- [ ] Read PaDiM and EfficientAD papers
+
+## Phase 1 — Data preparation
+- [ ] Download MVTec AD (carpet) and AITEX
+- [ ] Convert AITEX 4096×256 strips into 256×256 tiles, MVTec folder format
+- [ ] Download BDFD9 and ISL-Knit as knit test sets
+- [ ] Document sources, licenses and splits in `data/README.md`
+
+## Phase 2 — Baseline models
+- [ ] Train PaDiM, EfficientAD-S, PatchCore on carpet and AITEX
+- [ ] Report image AUROC, pixel AUROC, CPU latency
+- [ ] Save heatmap examples
+
+## Phase 3 — Own phone-captured knit dataset
+- [ ] Capture protocol (phone stand, fixed distance, even light)
+- [ ] ~200–300 defect-free single jersey images
+- [ ] ~50–100 images with handmade defects, labelled
+- [ ] Cross-dataset tests: public → own, own → own, own → BDFD9
+
+## Phase 4 — Mobile-ready model
+- [ ] Lightweight backbone (MobileNetV3 / EfficientNet-Lite)
+- [ ] Export ONNX → TFLite, INT8 quantization
+- [ ] On-phone benchmark: latency, memory, accuracy drop
+- [ ] Choose final model and calibrate threshold
+
+## Phase 5 — Flutter app
+- [ ] Capture / gallery screen
+- [ ] Result screen: heatmap overlay, score, PASS/FAIL
+- [ ] Inspection history (local storage)
+- [ ] Settings: fabric profile, sensitivity
+- [ ] On-device tiling and heatmap stitching, fully offline
+
+## Phase 6 — Release & write-up
+- [ ] README with demo GIF, architecture diagram, results tables
+- [ ] APK on GitHub Releases
+- [ ] Portfolio page and LinkedIn post
+
+## Stretch
+- [ ] "Teach a new fabric": fit PaDiM statistics on-device from ~20 good samples
+- [ ] Technical report / arXiv preprint
