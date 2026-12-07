@@ -12,11 +12,9 @@ from tqdm.auto import tqdm
 MVTEC_BASE = "https://mvtec-datasets.com/datasets/mvtec_anomaly_detection"
 MVTEC_CARPET_URL = f"{MVTEC_BASE}/carpet.tar.xz"
 
-AITEX_URLS = {
-    "Defect_images": "https://newweb.aitex.es/wp-content/uploads/2019/07/Defect_images.7z",
-    "NODefect_images": "https://newweb.aitex.es/wp-content/uploads/2019/07/NODefect_images.7z",
-    "Mask_images": "https://newweb.aitex.es/wp-content/uploads/2019/07/Mask_images.7z",
-}
+# The original AITEX server (newweb.aitex.es) now returns 401 Unauthorized.
+# This Kaggle mirror keeps the original Defect_images / NODefect_images / Mask_images layout.
+AITEX_KAGGLE = "nexuswho/aitex-fabric-image-database"
 
 
 def download(url: str, dest: str | Path, chunk: int = 1 << 20) -> Path:
@@ -59,3 +57,16 @@ def extract(archive: str | Path, out_dir: str | Path) -> Path:
         raise ValueError(f"Unknown archive type: {archive}")
     print(f"✓ extracted {archive.name} → {out_dir}")
     return out_dir
+
+
+def download_aitex() -> Path:
+    """Download AITEX from the Kaggle mirror (cached by kagglehub). Returns the dataset folder.
+
+    Public datasets usually download without credentials. If Kaggle asks for them, add
+    KAGGLE_USERNAME and KAGGLE_KEY as Colab secrets (key icon in the left sidebar).
+    """
+    import kagglehub
+
+    path = Path(kagglehub.dataset_download(AITEX_KAGGLE))
+    print(f"✓ AITEX at {path}")
+    return path

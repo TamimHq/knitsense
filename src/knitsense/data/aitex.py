@@ -36,6 +36,22 @@ import numpy as np
 
 from .tiling import dark_fraction, tile_image
 
+DEFECT_NAMES = {
+    "000": "no defect",
+    "002": "broken end",
+    "006": "broken yarn",
+    "010": "broken pick",
+    "016": "weft curling",
+    "019": "fuzzyball",
+    "022": "cut selvage",
+    "023": "crease",
+    "025": "warp ball",
+    "027": "knots",
+    "029": "contamination",
+    "030": "nep",
+    "036": "weft crack",
+}
+
 NAME_RE = re.compile(r"(?P<id>\d{4})_(?P<defect>\d{3})_(?P<fabric>\d{2})")
 IMG_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
 

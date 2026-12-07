@@ -7,7 +7,7 @@ No images are committed to this repository. Download each dataset from its sourc
 | Dataset | Link | Role | License note |
 |---|---|---|---|
 | MVTec AD (carpet) | https://www.mvtec.com/company/research/datasets/mvtec-ad/downloads | Baseline benchmark | Non-commercial |
-| AITEX / AFID | https://datasetninja.com/afid · paper: https://doi.org/10.2478/aut-2019-0035 | Fabric benchmark | CC BY-NC-ND |
+| AITEX / AFID | Kaggle mirror: https://www.kaggle.com/datasets/nexuswho/aitex-fabric-image-database (original aitex.es link now returns 401) · paper: https://doi.org/10.2478/aut-2019-0035 | Fabric benchmark | CC BY-NC-ND 4.0 |
 | ZJU-Leaper | https://nico-zck.github.io/zju-leaper | Normal-only setting | Check source |
 | Industrial Textile Dataset | https://huggingface.co/datasets/SimTho/IndustrialTextileDataset | Extra fabric benchmark | Check source |
 | RAW-FABRID | https://data.mendeley.com/datasets/db6g85xsyg | Extra fabric benchmark | Check source |

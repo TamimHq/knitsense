@@ -16,6 +16,7 @@ dependencies = [
     "requests",
     "tqdm",
     "py7zr",
+    "kagglehub",
 ]
 
 [project.optional-dependencies]

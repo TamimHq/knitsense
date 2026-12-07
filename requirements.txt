@@ -11,3 +11,4 @@ onnxruntime
 py7zr
 requests
 tqdm
+kagglehub
