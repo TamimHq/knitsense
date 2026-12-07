@@ -29,6 +29,25 @@ No images are committed to this repository. Download each dataset from its sourc
 | FabricSpotDefect | https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11648198/ |
 | TILDA | https://lmb.informatik.uni-freiburg.de/resources/datasets/tilda.en.html |
 
+## Processed AITEX (Phase 1)
+
+247 strips (141 defect-free, 106 defect) → 256×256 tiles, split by strip (seed 42). One defect strip has no mask and is skipped. Tiles that are mostly white/black background or flat are dropped (427).
+
+| Category | train/good | test/good | test/defect |
+|---|---:|---:|---:|
+| all | 1603 | 1721 | 184 |
+| fabric_00 | 184 | 123 | 8 |
+| fabric_01 | 224 | 218 | 28 |
+| fabric_02 | 240 | 609 | 39 |
+| fabric_03 | 192 | 329 | 89 |
+| fabric_04 | 256 | 212 | 12 |
+| fabric_05 | 240 | 74 | 1 |
+| fabric_06 | 256 | 153 | 7 |
+
+Per-fabric results are reported only for fabrics 01–04 (enough defect tiles to evaluate).
+
+MVTec carpet: 280 train/good · 28 test/good · 89 defect (color 19, cut 17, hole 17, metal_contamination 17, thread 19).
+
 ## Own dataset (Phase 3)
 
 Phone-captured single jersey knit fabric, defect-free plus handmade defects. Capture protocol and statistics will be documented here.

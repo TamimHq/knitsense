@@ -4,7 +4,7 @@
 
 KnitSense is a fabric quality-control assistant for knitted (greige) fabric. You point a phone camera at the fabric and get a defect heatmap with a pass/fail verdict, fully offline, with no server needed.
 
-> Status: 🚧 Phase 1 — data preparation ([notebook](notebooks/01_data_prep.ipynb))
+> Status: 🚧 Phase 2 — baseline models
 
 ## Why
 
@@ -43,7 +43,7 @@ knitsense/
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - [x] Phase 0 — Setup
-- [ ] Phase 1 — Data preparation
+- [x] Phase 1 — Data preparation
 - [ ] Phase 2 — Baseline models
 - [ ] Phase 3 — Own phone-captured knit dataset
 - [ ] Phase 4 — Mobile-ready model (quantization + on-phone benchmarks)

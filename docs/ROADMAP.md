@@ -10,8 +10,8 @@
 - [x] Download MVTec AD (carpet) and AITEX (AITEX via Kaggle mirror)
 - [x] AITEX → 256×256 MVTec-format tiling code, split by strip, tested (`src/knitsense/data/aitex.py`)
 - [x] Run conversion on the real AITEX data (247 strips; background-tile filter added after first run)
-- [ ] Download BDFD9 and ISL-Knit as knit test sets
-- [ ] Document sources, licenses and splits in `data/README.md`
+- [ ] Download BDFD9 and ISL-Knit as knit test sets (moved to Phase 3, manual Mendeley download)
+- [x] Document sources, licenses and splits in `data/README.md`
 
 ## Phase 2 — Baseline models
 - [ ] Train PaDiM, EfficientAD-S, PatchCore on carpet and AITEX
