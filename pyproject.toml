@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "knitsense"
+version = "0.1.0"
+description = "On-device knitted fabric defect detection"
+authors = [{ name = "Md Tamim Haque" }]
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "opencv-python-headless",
+    "matplotlib",
+    "requests",
+    "tqdm",
+    "py7zr",
+]
+
+[project.optional-dependencies]
+train = ["anomalib>=2.0", "torch", "torchvision"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

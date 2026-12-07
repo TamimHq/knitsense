@@ -1,14 +1,15 @@
 # Roadmap
 
 ## Phase 0 — Setup
-- [ ] Repository structure
+- [x] Repository structure
 - [ ] Colab environment with Google Drive storage
 - [ ] Install anomalib and verify GPU
 - [ ] Read PaDiM and EfficientAD papers
 
 ## Phase 1 — Data preparation
 - [ ] Download MVTec AD (carpet) and AITEX
-- [ ] Convert AITEX 4096×256 strips into 256×256 tiles, MVTec folder format
+- [x] AITEX → 256×256 MVTec-format tiling code, split by strip, tested (`src/knitsense/data/aitex.py`)
+- [ ] Run conversion on the real AITEX data
 - [ ] Download BDFD9 and ISL-Knit as knit test sets
 - [ ] Document sources, licenses and splits in `data/README.md`
 

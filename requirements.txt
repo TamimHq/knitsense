@@ -1,4 +1,4 @@
-anomalib>=1.2
+anomalib>=2.0
 torch
 torchvision
 opencv-python
@@ -8,3 +8,6 @@ matplotlib
 scikit-learn
 onnx
 onnxruntime
+py7zr
+requests
+tqdm
