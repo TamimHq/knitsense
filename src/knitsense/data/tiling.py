@@ -51,7 +51,17 @@ def tile_image(
     return tiles
 
 
-def dark_fraction(tile_img: np.ndarray, threshold: int = 15) -> float:
-    """Fraction of near-black pixels (e.g. outside the fabric edge)."""
-    gray = tile_img if tile_img.ndim == 2 else tile_img.mean(axis=2)
-    return float((gray < threshold).mean())
+def background_fraction(tile_img: np.ndarray, low: int = 15, high: int = 240) -> float:
+    """Fraction of near-black or near-white pixels.
+
+    AITEX strips have a white area outside the fabric; other scans can have black borders.
+    Both are background, not fabric.
+    """
+    gray = tile_img if tile_img.ndim == 2 else tile_img[..., :3].mean(axis=2)
+    return float(((gray < low) | (gray > high)).mean())
+
+
+def is_background(tile_img: np.ndarray, max_fraction: float = 0.5, min_std: float = 3.0) -> bool:
+    """True if a tile is mostly background, or almost perfectly flat (no texture at all)."""
+    gray = tile_img if tile_img.ndim == 2 else tile_img[..., :3].mean(axis=2)
+    return background_fraction(tile_img) > max_fraction or float(gray.std()) < min_std

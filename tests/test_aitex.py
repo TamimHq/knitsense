@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from knitsense.data.aitex import convert_aitex, index_strips
-from knitsense.data.tiling import tile_image, tile_positions
+from knitsense.data.tiling import is_background, tile_image, tile_positions
 
 H, W = 256, 4096
 
@@ -56,7 +56,27 @@ def fake_aitex(tmp_path: Path) -> Path:
     mk = np.zeros((H, W), np.uint8)
     mk[50:60, 3000:3010] = 255
     cv2.imwrite(str(m / "0103_002_01_mask.png"), mk)
+    # defect-free strip whose left 4 tiles are white (outside the fabric), like real AITEX
+    white = _strip(104)
+    white[:, :1024] = 255
+    cv2.imwrite(str(n / "fabric-00" / "0104_000_00.png"), white)
+
+    # defect-free strip with a non-standard name -> fabric "unknown"
+    cv2.imwrite(str(n / "fabric-01" / "extra_strip.png"), _strip(105))
     return root
+
+
+def test_background_detection():
+    from knitsense.data.tiling import is_background
+
+    fabric = _strip(1)[:256, :256]
+    assert not is_background(fabric)
+    assert is_background(np.full((256, 256), 255, np.uint8))  # white
+    assert is_background(np.zeros((256, 256), np.uint8))  # black
+    assert is_background(np.full((256, 256), 128, np.uint8))  # flat grey, no texture
+    half = fabric.copy()
+    half[:, :200] = 255
+    assert is_background(half)  # mostly white edge tile
 
 
 def test_tile_positions_cover_edges():
@@ -78,7 +98,8 @@ def test_tile_image_counts_and_mask():
 
 def test_index_matches_masks(fake_aitex):
     strips = {s.path.name: s for s in index_strips(fake_aitex)}
-    assert len(strips) == 14
+    assert len(strips) == 16
+    assert strips["extra_strip.png"].fabric == "unknown"
     assert len(strips["0101_019_01.png"].mask_paths) == 2
     assert strips["0102_006_00.png"].mask_paths == []
     assert strips["0003_000_01.png"].fabric == "01"
@@ -91,10 +112,13 @@ def test_convert_all(fake_aitex, tmp_path):
 
     assert summary["skipped_no_mask"] == 1
     assert summary["test/defect"] == 4  # tile 3; tiles 0 & 15; one tile on the dark strip
-    assert summary["dropped_dark"] == 8  # left half of the dark strip
-    # 10 normal strips -> 2 test, 8 train, 16 tiles each
-    assert summary["train/good"] == 8 * 16
-    assert summary["test/good"] == 2 * 16 + (16 - 1) + (16 - 2) + (8 - 1)
+    assert summary["dropped_background"] == 8 + 4  # dark half + white quarter
+    # 12 defect-free strips -> 2 test + 10 train; one of them has only 12 fabric tiles
+    assert summary["train/good"] + summary["test/good"] - (15 + 14 + 7) == 11 * 16 + 12
+
+    cat = out / "all"
+    for p in (cat / "train/good").glob("*.png"):
+        assert not is_background(cv2.imread(str(p), cv2.IMREAD_GRAYSCALE))
 
     cat = out / "all"
     defects = sorted(p.stem for p in (cat / "test/defect").glob("*.png"))
@@ -120,7 +144,7 @@ def test_no_strip_leaks_between_train_and_test(fake_aitex, tmp_path):
 
 def test_per_fabric_categories(fake_aitex, tmp_path):
     summary = convert_aitex(fake_aitex, tmp_path / "out", per_fabric=True)
-    assert set(summary) == {"fabric_00", "fabric_01"}
+    assert set(summary) == {"fabric_00", "fabric_01"}  # "unknown" strip left out
     assert summary["fabric_00"]["test/defect"] == 1
     assert summary["fabric_01"]["test/defect"] == 3
 

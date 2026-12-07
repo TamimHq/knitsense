@@ -7,9 +7,9 @@
 - [ ] Read PaDiM and EfficientAD papers
 
 ## Phase 1 — Data preparation
-- [ ] Download MVTec AD (carpet) and AITEX
+- [x] Download MVTec AD (carpet) and AITEX (AITEX via Kaggle mirror)
 - [x] AITEX → 256×256 MVTec-format tiling code, split by strip, tested (`src/knitsense/data/aitex.py`)
-- [ ] Run conversion on the real AITEX data
+- [x] Run conversion on the real AITEX data (247 strips; background-tile filter added after first run)
 - [ ] Download BDFD9 and ISL-Knit as knit test sets
 - [ ] Document sources, licenses and splits in `data/README.md`
 

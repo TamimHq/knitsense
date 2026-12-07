@@ -34,7 +34,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .tiling import dark_fraction, tile_image
+from .tiling import is_background, tile_image
 
 DEFECT_NAMES = {
     "000": "no defect",
@@ -142,7 +142,7 @@ def convert_aitex(
     per_fabric: bool = False,
     test_fraction: float = 0.2,
     min_defect_pixels: int = 1,
-    max_dark_fraction: float = 0.5,
+    max_background_fraction: float = 0.5,
     seed: int = 42,
 ) -> dict[str, dict[str, int]]:
     """Tile AITEX into MVTec format. Returns per-category counts.
@@ -151,7 +151,8 @@ def convert_aitex(
     * Tiles from defect strips go to ``test/defect`` if they contain at least
       ``min_defect_pixels`` mask pixels, otherwise to ``test/good``.
     * Defect strips without any mask file are skipped (their tiles can't be labelled).
-    * Tiles that are mostly black (outside the fabric) are dropped.
+    * Tiles that are mostly background (white/black area outside the fabric) are dropped.
+    * In ``per_fabric`` mode, strips whose fabric code can't be parsed are left out.
     """
     out_dir = Path(out_dir)
     strips = index_strips(root)
@@ -159,6 +160,8 @@ def convert_aitex(
 
     groups: dict[str, list[Strip]] = defaultdict(list)
     for s in strips:
+        if per_fabric and s.fabric == "unknown":
+            continue
         groups[f"fabric_{s.fabric}" if per_fabric else "all"].append(s)
 
     summary: dict[str, dict[str, int]] = {}
@@ -185,8 +188,8 @@ def convert_aitex(
                 continue
 
             for i, t in enumerate(tile_image(img, mask, tile, stride)):
-                if dark_fraction(t.image) > max_dark_fraction:
-                    counts["dropped_dark"] += 1
+                if is_background(t.image, max_background_fraction):
+                    counts["dropped_background"] += 1
                     continue
                 name = f"{s.path.stem}_t{i:02d}.png"
                 if s.is_defect and t.defect_pixels >= min_defect_pixels:
