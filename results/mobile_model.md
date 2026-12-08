@@ -1,0 +1,50 @@
+# Phase 4: a phone-sized model (PaDiM-Lite)
+
+PaDiM rebuilt as one exportable graph (`src/knitsense/padim_lite.py`), swept over backbone × feature channels × covariance mode. Trained on defect-free tiles only; image AUROC unless noted. NVIDIA L4 for fitting, CPU latency = PyTorch, 4 threads, Colab CPU.
+
+## Sweep (mean over AITEX fabrics 01–04)
+
+| config | size MB | fabric profile MB | CPU ms | fit s | carpet | fabrics mean | pixel AUROC | 01 | 02 | 03 | 04 |
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| effl0-d50-shared | 2.88 | 0.01 | 21.7 | 0.41 | 0.959 | 0.693 | 0.926 | 0.926 | 0.550 | 0.626 | 0.670 |
+| effl0-d100-shared | 2.91 | 0.04 | 22.5 | 0.46 | 0.962 | 0.707 | 0.939 | 0.929 | 0.562 | 0.656 | 0.682 |
+| mnv3-d50-shared | 3.23 | 0.01 | 22.1 | 0.40 | 0.936 | 0.705 | 0.916 | 0.928 | 0.565 | 0.615 | 0.711 |
+| mnv3-d100-shared | 3.26 | 0.04 | 22.5 | 0.40 | 0.956 | 0.736 | 0.934 | 0.930 | 0.596 | 0.637 | 0.781 |
+| r18-d50-shared | 11.16 | 0.01 | 26.0 | 0.40 | 0.960 | 0.688 | 0.905 | 0.826 | 0.568 | 0.643 | 0.715 |
+| r18-d100-shared | 11.19 | 0.04 | 26.4 | 0.41 | 0.912 | 0.686 | 0.929 | 0.878 | 0.549 | 0.659 | 0.657 |
+| effl0-d50-perpos | 44.65 | 41.8 | 47.2 | 0.61 | 0.996 | 0.810 | 0.953 | 0.931 | 0.648 | 0.824 | 0.835 |
+| **mnv3-d50-perpos** | **45.00** | 41.8 | **47.7** | 0.60 | 0.984 | **0.826** | 0.947 | 0.935 | 0.664 | 0.798 | 0.908 |
+| r18-d50-perpos | 52.93 | 41.8 | 51.3 | 0.58 | 0.974 | 0.780 | 0.947 | 0.885 | 0.588 | 0.820 | 0.826 |
+| effl0-d100-perpos | 168.35 | 165 | 61.6 | 1.18 | 0.996 | 0.808 | 0.956 | 0.927 | 0.633 | 0.833 | 0.838 |
+| mnv3-d100-perpos | 168.70 | 165 | 63.2 | 1.10 | 0.982 | 0.831 | 0.952 | 0.937 | 0.670 | 0.809 | 0.909 |
+| r18-d100-perpos (original PaDiM) | 176.63 | 165 | 66.4 | 1.11 | 0.977 | 0.788 | 0.958 | 0.921 | 0.586 | 0.824 | 0.821 |
+
+Rule: smallest config within 0.02 of the best mean AUROC → **mnv3-d50-perpos**.
+
+## Few-shot: training tiles vs mean image AUROC (fabrics 01–04, 3 random draws)
+
+| good tiles | mnv3-d50-perpos | r18-d100-perpos (original) |
+|--:|--:|--:|
+| 5 | 0.780 | 0.717 |
+| 10 | 0.785 | 0.739 |
+| 20 | 0.787 | 0.748 |
+| 50 | 0.790 | 0.763 |
+| 100 | 0.819 | 0.774 |
+| all (~190–260) | 0.826 | 0.788 |
+
+## Export (mnv3-d50-perpos, fabric_01 profile)
+
+| variant | size MB | image AUROC | pixel AUROC | score corr. vs PyTorch | ms, 1 thread | ms, 4 threads |
+|:--|--:|--:|--:|--:|--:|--:|
+| PyTorch | 44.97 | 0.935 | 0.979 | 1.000 | | |
+| **ONNX fp32** | 44.97 | 0.935 | 0.979 | 1.000 | 50.0 | 24.0 |
+| ONNX fp16 | 43.42 | 0.936 | 0.979 | 1.000 | 49.2 | 23.9 |
+| ONNX int8 | 42.85 | 0.500 | 0.825 | n/a | 223.1 | 70.4 |
+
+## Findings
+
+1. **Smaller and better.** MobileNetV3 with 50 channels (45 MB) beats the original PaDiM (177 MB): 0.826 vs 0.788 mean AUROC, and runs faster on CPU (48 vs 66 ms).
+2. **Few-shot works.** With only **5** good tiles the phone model matches the original PaDiM trained on all tiles (0.78 vs 0.79), and fits in under a second. This makes "teach a new fabric from a few photos" practical.
+3. **ONNX fp32 export is exact** (identical scores) at 24 ms/tile on 4 CPU threads. fp16 saves almost nothing here (the covariance stays fp32 by design); static int8 breaks the model. Ship **fp32**.
+4. **One shared covariance is not enough on AITEX.** It matches per-position on carpet and fabric 01, but drops to ~0.70 on fabrics 02–04 while pixel AUROC stays high (0.93). Likely cause: CNN zero-padding makes feature statistics position-dependent near tile borders, so a single mean flags borders on good tiles. Next: the **hybrid** mode (per-position mean + shared covariance, ~4 MB model, 0.8 MB per fabric profile).
+5. **Remaining false alarms are fabric edges (selvage) and bright marks**: unusual, but not labelled as defects in AITEX. Phone photos of the fabric interior should avoid most of these.

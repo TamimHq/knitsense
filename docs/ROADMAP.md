@@ -27,11 +27,14 @@
 
 ## Phase 4 — Mobile-ready model
 - [x] PaDiM-Lite: exportable PaDiM with mobile backbones + shared covariance (`src/knitsense/padim_lite.py`)
-- [ ] Sweep backbone × channels × covariance on carpet + fabrics 01–04
+- [x] Sweep backbone × channels × covariance on carpet + fabrics 01–04 (`results/mobile_model.md`)
+- [ ] Hybrid covariance (per-position mean + shared covariance) run
 - [x] ONNX export with fp16 / int8 variants (`src/knitsense/export.py`); ONNX Runtime runs on Android/iOS and from Flutter
-- [ ] Few-shot curve: accuracy vs number of good tiles
-- [ ] On-phone benchmark: latency, memory, accuracy drop
-- [ ] Choose final model and calibrate threshold
+- [x] Few-shot curve: 5 good tiles ≈ original PaDiM with all tiles
+- [x] ONNX export check: fp32 exact, 24 ms/tile (4 CPU threads); int8 rejected
+- [ ] On-phone benchmark: latency, memory (Phase 5, in the app)
+- [x] Choose final model: mnv3-d50-perpos (or hybrid if it holds up)
+- [ ] Calibrate the PASS/FAIL threshold
 
 ## Phase 5 — Flutter app
 - [ ] Capture / gallery screen

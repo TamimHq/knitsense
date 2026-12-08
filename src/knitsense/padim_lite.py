@@ -5,6 +5,8 @@ by its Mahalanobis distance to that Gaussian. Original PaDiM fits one Gaussian *
 (64x64 = 4096 covariance matrices). Knit fabric is a stationary texture: normal fabric looks
 statistically the same everywhere, so here we also allow **one shared Gaussian** for all
 positions (``cov_mode="shared"``), which is ~4000x smaller and is estimated from far more samples.
+``cov_mode="hybrid"`` keeps a mean per position (absorbs CNN border/padding effects, which make
+feature statistics position-dependent even on a uniform texture) but one pooled covariance.
 
 Knobs that control size / speed:
     backbone      resnet18 (PaDiM default) or a mobile backbone, e.g. mobilenetv3_large_100
@@ -83,7 +85,7 @@ class PadimConfig:
     backbone: str = "resnet18"
     layers: tuple[int, ...] = (1, 2, 3)  # timm feature indices: strides 4, 8, 16
     n_features: int = 100
-    cov_mode: str = "per_position"  # or "shared"
+    cov_mode: str = "per_position"  # "per_position" | "shared" | "hybrid" (per-position mean, shared covariance)
     image_size: int = 256
     blur_sigma: float = 4.0
     reg: float = 0.01  # added to the covariance diagonal (as in PaDiM)
@@ -93,7 +95,8 @@ class PadimConfig:
     @property
     def name(self) -> str:
         short = {"resnet18": "r18", "mobilenetv3_large_100": "mnv3", "efficientnet_lite0": "effl0"}.get(self.backbone, self.backbone)
-        return f"{short}-d{self.n_features}-{'shared' if self.cov_mode == 'shared' else 'perpos'}"
+        mode = {"shared": "shared", "hybrid": "hybrid"}.get(self.cov_mode, "perpos")
+        return f"{short}-d{self.n_features}-{mode}"
 
 
 class FeatureEmbedder(nn.Module):
@@ -158,8 +161,8 @@ class PadimScorer(nn.Module):
         self.embedder = embedder
         self.shared = shared
         self.image_size = image_size
-        self.register_buffer("mean", mean)  # shared: (d,)          per-position: (P, d)
-        self.register_buffer("inv_cov", inv_cov)  # shared: (d, d)   per-position: (P, d, d)
+        self.register_buffer("mean", mean)  # shared: (d,)   per-position / hybrid: (P, d)
+        self.register_buffer("inv_cov", inv_cov)  # shared / hybrid: (d, d)   per-position: (P, d, d)
         self.register_buffer("blur", gaussian_kernel(blur_sigma))
 
     def forward(self, x: torch.Tensor):
@@ -205,6 +208,11 @@ class PadimLite:
                 s1 = flat.sum(0) if s1 is None else s1 + flat.sum(0)
                 s2 = flat.T @ flat if s2 is None else s2 + flat.T @ flat
                 n += flat.shape[0]
+            elif self.cfg.cov_mode == "hybrid":
+                flat = e.reshape(-1, d)
+                s1 = e.sum(0) if s1 is None else s1 + e.sum(0)  # per position (P, d)
+                s2 = flat.T @ flat if s2 is None else s2 + flat.T @ flat  # pooled (d, d)
+                n += b
             else:
                 s1 = e.sum(0) if s1 is None else s1 + e.sum(0)
                 outer = torch.einsum("bpd,bpe->pde", e, e)
@@ -216,6 +224,10 @@ class PadimLite:
         mean = s1 / n
         if self.cfg.cov_mode == "shared":
             cov = (s2 - n * torch.outer(mean, mean)) / (n - 1)
+        elif self.cfg.cov_mode == "hybrid":
+            # pooled within-position covariance: sum_p sum_i (x_ip - mu_p)(x_ip - mu_p)^T / (n*P - P)
+            n_pos = mean.shape[0]
+            cov = (s2 - n * mean.T @ mean) / (n * n_pos - n_pos)
         else:
             cov = (s2 - n * torch.einsum("pd,pe->pde", mean, mean)) / (n - 1)
         eye = torch.eye(cov.shape[-1], dtype=cov.dtype, device=cov.device)
@@ -233,7 +245,7 @@ class PadimLite:
         if self.mean is None:
             raise RuntimeError("call fit() first")
         return PadimScorer(
-            self.embedder, self.mean, self.inv_cov, self.cfg.cov_mode == "shared", self.cfg.image_size, self.cfg.blur_sigma
+            self.embedder, self.mean, self.inv_cov, self.cfg.cov_mode in ("shared", "hybrid"), self.cfg.image_size, self.cfg.blur_sigma
         ).eval()
 
     def stats_mb(self) -> float:

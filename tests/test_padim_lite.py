@@ -46,7 +46,22 @@ def test_shared_pools_all_positions():
     assert torch.allclose(m.inv_cov, ref, rtol=1e-4, atol=1e-5)
 
 
-@pytest.mark.parametrize("cov_mode", ["shared", "per_position"])
+def test_hybrid_is_pooled_within_position_covariance():
+    torch.manual_seed(0)
+    emb = torch.randn(40, 6, 4, 4)
+    emb = emb + torch.arange(16.0).view(1, 1, 4, 4)  # strong position-dependent offset
+    m = _fit(emb, "hybrid")
+    assert m.mean.shape == (16, 6) and m.inv_cov.shape == (6, 6)
+    x = emb.permute(0, 2, 3, 1).reshape(40, 16, 6).double()
+    resid = (x - x.mean(0, keepdim=True)).reshape(-1, 6)
+    cov = resid.T @ resid / (40 * 16 - 16) + 0.01 * torch.eye(6, dtype=torch.float64)
+    assert torch.allclose(m.inv_cov, torch.linalg.inv(cov).float(), rtol=1e-4, atol=1e-5)
+    # the offset is absorbed by the per-position mean, so the shared mode's covariance is much "wider"
+    assert torch.linalg.inv(m.inv_cov.double()).diagonal().max() < 2.0
+    assert torch.linalg.inv(_fit(emb, "shared").inv_cov.double()).diagonal().min() > 10.0
+
+
+@pytest.mark.parametrize("cov_mode", ["shared", "per_position", "hybrid"])
 def test_scorer_outputs_and_detects_outlier(cov_mode):
     torch.manual_seed(0)
     cfg = PadimConfig("resnet18", n_features=20, cov_mode=cov_mode, pretrained=False)

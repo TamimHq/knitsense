@@ -4,7 +4,7 @@
 
 KnitSense is a fabric quality-control assistant for knitted (greige) fabric. You point a phone camera at the fabric and get a defect heatmap with a pass/fail verdict, fully offline, with no server needed.
 
-> Status: 🚧 Phase 3 — own phone-captured knit dataset
+> Status: 🚧 Phase 4 — phone-sized model (hybrid covariance experiment), then own knit dataset
 
 ## Why
 
@@ -19,7 +19,7 @@ KnitSense is a fabric quality-control assistant for knitted (greige) fabric. You
 | Models | PaDiM, EfficientAD-S, PatchCore (reference upper bound) via [anomalib](https://github.com/open-edge-platform/anomalib) |
 | Training | Defect-free images only; tiled 256×256 inputs |
 | Evaluation | Image AUROC, pixel AUROC, cross-dataset transfer (public → own phone data → BDFD9) |
-| Mobile | MobileNetV3 / EfficientNet-Lite backbone → ONNX → TFLite INT8 |
+| Mobile | PaDiM-Lite: pruned MobileNetV3 backbone, 50 channels → ONNX (fp32) for ONNX Runtime |
 | App | Flutter, on-device inference, heatmap overlay, local inspection history |
 
 ## Results so far (Phase 2)
@@ -33,6 +33,8 @@ Image AUROC, models trained only on defect-free tiles ([full table](results/base
 | EfficientAD | 0.998 | 0.670 | 0.54–0.83 | ~580–940 | 32 MB |
 
 \* per-fabric models. Key finding: **one model per fabric** beats one shared model, and **PaDiM** matches PatchCore per fabric at a fraction of the cost, so it's the candidate for the phone.
+
+**Phone model (Phase 4, [details](results/mobile_model.md)):** PaDiM rebuilt with a pruned MobileNetV3 and 50 feature channels: **45 MB instead of 177 MB, and more accurate** (0.826 vs 0.788 mean AUROC on AITEX fabrics 01–04). Learns a fabric from as few as **5 good tiles** (0.78). Exported to ONNX with identical outputs, **24 ms per tile** on 4 CPU threads.
 
 ## Target defects
 
