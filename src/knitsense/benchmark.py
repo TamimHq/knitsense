@@ -174,7 +174,10 @@ def run_experiment(
     from anomalib.engine import Engine
 
     train_bs = 1 if model_cfg.name == "efficientad" else 32
-    dm = data.datamodule(train_batch_size=train_bs, num_workers=num_workers)
+    # PatchCore compares every test patch with every memory-bank patch at once:
+    # (batch x 784) x (bank size) distances. Batch 32 vs a 78k-patch bank is ~8 GB, so use 8.
+    eval_bs = 8 if model_cfg.name == "patchcore" else 32
+    dm = data.datamodule(train_batch_size=train_bs, eval_batch_size=eval_bs, num_workers=num_workers)
     model = build_model(model_cfg)
 
     n_train_total = None
