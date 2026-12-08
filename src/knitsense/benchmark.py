@@ -58,6 +58,10 @@ class ModelConfig:
     padim_backbone: str = "resnet18"
     patchcore_backbone: str = "wide_resnet50_2"
     coreset_sampling_ratio: float = 0.1
+    # PatchCore keeps every training patch feature on the GPU before coreset sampling
+    # (~4.8 MB per 256px tile with wide_resnet50). 1603 AITEX tiles don't fit on a 16 GB T4,
+    # so train on a fixed random subset of at most this many tiles (None = all).
+    patchcore_max_train: int | None = 1000
     efficientad_steps: int = 5000  # paper uses 70k; 5k is a practical baseline budget
     imagenet_dir: str = "./datasets/imagenette"
     extra: dict = field(default_factory=dict)
@@ -173,7 +177,28 @@ def run_experiment(
     dm = data.datamodule(train_batch_size=train_bs, num_workers=num_workers)
     model = build_model(model_cfg)
 
-    trainer_kwargs = dict(default_root_dir=str(Path(out_dir) / data.name / model_cfg.name), logger=False, accelerator=accelerator)
+    n_train_total = None
+    if model_cfg.name == "patchcore" and model_cfg.patchcore_max_train:
+        from lightning.pytorch.trainer.states import TrainerFn
+
+        # Setting up with the trainer's stage marks the datamodule as set up, so the
+        # trainer won't rebuild (and un-subsample) the training set later.
+        dm.setup(TrainerFn.FITTING)
+        n_train_total = len(dm.train_data)
+        if n_train_total > model_cfg.patchcore_max_train:
+            g = torch.Generator().manual_seed(42)
+            keep = torch.randperm(n_train_total, generator=g)[: model_cfg.patchcore_max_train].tolist()
+            dm.train_data.subsample(sorted(keep), inplace=True)
+
+    # enable_progress_bar=False: Lightning's Rich progress bar captures notebook output, and the
+    # tqdm bars that PatchCore (coreset) and EfficientAD (weight download) start inside training
+    # then fail with "RecursionError: maximum recursion depth exceeded" in Jupyter/Colab.
+    trainer_kwargs = dict(
+        default_root_dir=str(Path(out_dir) / data.name / model_cfg.name),
+        logger=False,
+        accelerator=accelerator,
+        enable_progress_bar=False,
+    )
     if model_cfg.name == "efficientad":
         trainer_kwargs.update(max_steps=model_cfg.efficientad_steps, max_epochs=-1)
     engine = Engine(**trainer_kwargs)
@@ -203,6 +228,7 @@ def run_experiment(
         "gpu_ms": round(measure_latency(torch_model, "cuda"), 2) if gpu else None,
         "cpu_ms": round(measure_latency(torch_model, "cpu", runs=10, warmup=2), 1) if measure_cpu_latency else None,
         "n_train": len(dm.train_data),
+        "n_train_total": n_train_total or len(dm.train_data),
         "n_test": len(dm.test_data),
     }
     row = {k: (float(v) if torch.is_tensor(v) else v) for k, v in row.items()}
