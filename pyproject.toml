@@ -21,6 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 train = ["anomalib>=2.0", "torch", "torchvision"]
+mobile = ["torch", "timm", "onnx", "onnxruntime", "onnxconverter-common", "onnxscript"]
 dev = ["pytest"]
 
 [tool.setuptools.packages.find]

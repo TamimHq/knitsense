@@ -26,8 +26,10 @@
 - [ ] Cross-dataset tests: public → own, own → own, own → BDFD9
 
 ## Phase 4 — Mobile-ready model
-- [ ] Lightweight backbone (MobileNetV3 / EfficientNet-Lite)
-- [ ] Export ONNX → TFLite, INT8 quantization
+- [x] PaDiM-Lite: exportable PaDiM with mobile backbones + shared covariance (`src/knitsense/padim_lite.py`)
+- [ ] Sweep backbone × channels × covariance on carpet + fabrics 01–04
+- [x] ONNX export with fp16 / int8 variants (`src/knitsense/export.py`); ONNX Runtime runs on Android/iOS and from Flutter
+- [ ] Few-shot curve: accuracy vs number of good tiles
 - [ ] On-phone benchmark: latency, memory, accuracy drop
 - [ ] Choose final model and calibrate threshold
 

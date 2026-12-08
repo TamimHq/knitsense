@@ -206,3 +206,38 @@ def show_results_bars(df, metric: str = "image_AUROC"):
     ax.spines[["top", "right"]].set_visible(False)
     plt.tight_layout()
     plt.show()
+
+
+def show_lite_predictions(dataset, maps, scores, labels, title: str = "", n: int = 4, save: str | Path | None = None):
+    """Heatmaps for PaDiM-Lite / ONNX outputs. Top: highest-scoring defect tiles. Bottom: false alarms."""
+    scores = np.asarray(scores, dtype=float)
+    labels = np.asarray(labels).astype(int)
+    order = np.argsort(-scores)
+    defects = [i for i in order if labels[i] == 1][:n]
+    goods = [i for i in order if labels[i] == 0][:n]
+    vmin, vmax = float(np.percentile(np.asarray(maps, dtype=np.float32), 1)), float(np.asarray(maps, dtype=np.float32).max())
+    rows = [("Defect tiles with the highest scores (should light up on the red area)", defects),
+            ("Good tiles with the highest scores (false alarms)", goods)]
+    fig = plt.figure(figsize=(1.7 * 3 * n, 2.1 * len(rows) + 0.8), layout="constrained")
+    fig.suptitle(title, fontsize=13, weight="bold")
+    for sf, (name, idxs) in zip(fig.subfigures(len(rows), 1), rows):
+        sf.suptitle(name, fontsize=10, x=0.01, ha="left")
+        axes = sf.subplots(1, 3 * n)
+        for k in range(n):
+            a_img, a_gt, a_map = axes[3 * k : 3 * k + 3]
+            for a in (a_img, a_gt, a_map):
+                a.axis("off")
+            if k >= len(idxs):
+                continue
+            i = int(idxs[k])
+            x, mask, _ = dataset[i]
+            img8 = (x.permute(1, 2, 0).numpy() * 255).astype(np.uint8)
+            a_img.imshow(img8)
+            a_img.set_title(f"score {scores[i]:.1f}", fontsize=8)
+            a_gt.imshow(overlay(img8, mask.numpy()))
+            a_gt.set_title("truth", fontsize=8)
+            a_map.imshow(np.asarray(maps[i], dtype=np.float32), cmap="jet", vmin=vmin, vmax=vmax)
+            a_map.set_title("heatmap", fontsize=8)
+    if save:
+        fig.savefig(save, dpi=110, bbox_inches="tight")
+    plt.show()
