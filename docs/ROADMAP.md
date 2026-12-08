@@ -15,9 +15,9 @@
 
 ## Phase 2 — Baseline models
 - [x] Benchmark code + notebook (`src/knitsense/benchmark.py`, `02_baselines.ipynb`)
-- [ ] Train PaDiM, EfficientAD-S, PatchCore on carpet and AITEX
-- [ ] Report image AUROC, pixel AUROC, CPU latency
-- [ ] Save heatmap examples
+- [x] Train PaDiM, EfficientAD-S, PatchCore on carpet and AITEX
+- [x] Report image AUROC, pixel AUROC, AUPRO, GPU/CPU latency, size (`results/baselines.md`)
+- [ ] Save heatmap examples (aitex_all) to `results/`
 
 ## Phase 3 — Own phone-captured knit dataset
 - [ ] Capture protocol (phone stand, fixed distance, even light)
