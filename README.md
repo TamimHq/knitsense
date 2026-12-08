@@ -4,7 +4,7 @@
 
 KnitSense is a fabric quality-control assistant for knitted (greige) fabric. You point a phone camera at the fabric and get a defect heatmap with a pass/fail verdict, fully offline, with no server needed.
 
-> Status: 🚧 Phase 4 — phone-sized model (hybrid covariance experiment), then own knit dataset
+> Status: 🚧 Phase 3 — own phone-captured knit dataset
 
 ## Why
 
@@ -34,7 +34,7 @@ Image AUROC, models trained only on defect-free tiles ([full table](results/base
 
 \* per-fabric models. Key finding: **one model per fabric** beats one shared model, and **PaDiM** matches PatchCore per fabric at a fraction of the cost, so it's the candidate for the phone.
 
-**Phone model (Phase 4, [details](results/mobile_model.md)):** PaDiM rebuilt with a pruned MobileNetV3 and 50 feature channels: **45 MB instead of 177 MB, and more accurate** (0.826 vs 0.788 mean AUROC on AITEX fabrics 01–04). Learns a fabric from as few as **5 good tiles** (0.78). Exported to ONNX with identical outputs, **24 ms per tile** on 4 CPU threads.
+**Phone model (Phase 4, [details](results/mobile_model.md)):** PaDiM rebuilt with a pruned MobileNetV3 and 50 feature channels: **45 MB instead of 177 MB, and more accurate** (0.826 vs 0.788 mean AUROC on AITEX fabrics 01–04). Learns a fabric from as few as **5 good tiles** (0.78). Exported to ONNX with identical outputs, **24 ms per tile** on 4 CPU threads. A compact hybrid variant is **4.9 MB** (0.770).
 
 ## Target defects
 
@@ -60,7 +60,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md).
 - [x] Phase 1 — Data preparation
 - [x] Phase 2 — Baseline models
 - [ ] Phase 3 — Own phone-captured knit dataset
-- [ ] Phase 4 — Mobile-ready model (quantization + on-phone benchmarks)
+- [x] Phase 4 — Mobile-ready model (PaDiM-Lite, ONNX export; on-phone benchmark in Phase 5)
 - [ ] Phase 5 — Flutter app
 - [ ] Phase 6 — Release & write-up
 
