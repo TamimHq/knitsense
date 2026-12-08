@@ -78,10 +78,45 @@ def evaluator():
     )
 
 
+_PADIM_PATCHED = False
+
+
+def patch_padim_cpu_inverse() -> None:
+    """Invert PaDiM's covariance matrices on the CPU.
+
+    PaDiM fits one Gaussian per feature-map position and inverts all covariance matrices
+    in one batched ``torch.linalg.inv`` call (e.g. 4096 x 100x100). On some CUDA builds / GPUs
+    (seen on a Colab L4) that batched GPU inversion crashes with
+    "CUDA error: an illegal memory access". anomalib already does the inversion on the CPU
+    for Apple MPS; this applies the same fallback for every device. Same result, ~1-2 s.
+    """
+    global _PADIM_PATCHED
+    if _PADIM_PATCHED:
+        return
+    from anomalib.models.components.stats.multi_variate_gaussian import MultiVariateGaussian
+
+    def forward(self, embedding: torch.Tensor) -> list[torch.Tensor]:
+        device = embedding.device
+        batch, channel, height, width = embedding.size()
+        vectors = embedding.view(batch, channel, height * width)
+        self.mean = torch.mean(vectors, dim=0)
+        identity = torch.eye(channel, device=device)
+        covariance = torch.zeros(size=(channel, channel, height * width), device=device)
+        for i in range(height * width):
+            covariance[:, :, i] = self._cov(vectors[:, :, i], rowvar=False) + 0.01 * identity
+        stabilized = covariance.permute(2, 0, 1) + 1e-5 * identity
+        self.inv_covariance = torch.linalg.inv(stabilized.double().cpu()).float().to(device)
+        return [self.mean, self.inv_covariance]
+
+    MultiVariateGaussian.forward = forward
+    _PADIM_PATCHED = True
+
+
 def build_model(cfg: ModelConfig):
     from anomalib.models import EfficientAd, Padim, Patchcore
 
     if cfg.name == "padim":
+        patch_padim_cpu_inverse()
         return Padim(backbone=cfg.padim_backbone, pre_trained=cfg.pre_trained, evaluator=evaluator(), **cfg.extra)
     if cfg.name == "patchcore":
         return Patchcore(
