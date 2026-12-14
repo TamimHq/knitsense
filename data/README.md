@@ -50,4 +50,10 @@ MVTec carpet: 280 train/good · 28 test/good · 89 defect (color 19, cut 17, hol
 
 ## Own dataset (Phase 3)
 
-Phone-captured single jersey knit fabric, defect-free plus handmade defects. Capture protocol and statistics will be documented here.
+Phone-captured knit fabric (Honor 400 Pro, Pro mode, fixed ISO / shutter / white balance), one folder per fabric type.
+
+1. Sort raw photos into `knit_raw/<fabric_type>/good/<roll>/`, `knit_raw/<fabric_type>/defect/<defect_type>/` and optionally `knit_raw/<fabric_type>/hard_good/`.
+2. Run `python tools/organize_photos.py <knit_raw> <knit_photos> --camera iso100_s1-15_wb4500 --light overhead`. It copies and renames the photos, writes `metadata.csv`, and flags blurry, over- or underexposed and low-resolution photos in `quality_report.csv`. Re-running skips photos already done.
+3. Retake flagged photos, then upload `knit_photos/` to `MyDrive/knitsense/knit_photos/`.
+
+Statistics will be documented here once collected.
