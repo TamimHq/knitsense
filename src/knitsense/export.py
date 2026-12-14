@@ -6,11 +6,13 @@ Android/iOS (including from Flutter), and converts to TFLite later if needed.
 Variants
     fp32  exact export
     fp16  weights and compute in half precision (inputs/outputs stay float32)
-    int8  static QDQ quantization of the backbone convolutions only, calibrated on
-          defect-free tiles. Everything after the backbone (Mahalanobis distance, blur, max)
-          stays float. Note the blur is itself a Conv, so selecting by op type alone is not
-          enough: quantized, it clips every anomaly map at the largest value seen on
-          defect-free calibration tiles, and all image scores become equal.
+    int8  dynamic quantization of the backbone convolutions only: int8 weights, activation
+          ranges measured per image at runtime. Everything after the backbone (Mahalanobis
+          distance, blur, max) stays float.
+          Why not static (calibrated) int8: calibration sees only defect-free tiles, so a
+          defect's activations fall outside the calibrated ranges and are clipped. The model
+          then scores defects like normal fabric. Quantizing the blur Conv statically even
+          clipped every map to the same value (all scores tied).
 """
 
 from __future__ import annotations
@@ -58,36 +60,24 @@ def to_fp16(src: str | Path, dst: str | Path) -> Path:
     return Path(dst)
 
 
-def to_int8(src: str | Path, dst: str | Path, calib_images: np.ndarray) -> Path:
-    """Static int8 quantization of Conv layers, calibrated on (N,3,H,W) float32 images in [0,1]."""
-    from onnxruntime.quantization import CalibrationDataReader, QuantFormat, QuantType, quantize_static
+def to_int8(src: str | Path, dst: str | Path, calib_images: np.ndarray | None = None) -> Path:
+    """Dynamic int8 quantization of the backbone Conv layers (``calib_images`` is ignored; kept for API compatibility)."""
+    import onnx
+    from onnxruntime.quantization import QuantType, quantize_dynamic
     from onnxruntime.quantization.shape_inference import quant_pre_process
-
-    class Reader(CalibrationDataReader):
-        def __init__(self, imgs):
-            self.it = iter([{INPUT: imgs[i : i + 1].astype(np.float32)} for i in range(len(imgs))])
-
-        def get_next(self):
-            return next(self.it, None)
 
     pre = Path(dst).with_suffix(".pre.onnx")
     quant_pre_process(str(src), str(pre), skip_symbolic_shape=True)
-    import onnx
-
-    # Only the backbone's convolutions. The scoring head's blur Conv must stay float.
+    # Only the backbone's convolutions; the scoring head (incl. the blur Conv) stays float.
     backbone_convs = [n.name for n in onnx.load(str(pre)).graph.node if n.op_type == "Conv" and n.name.startswith("/embedder/backbone/")]
     if not backbone_convs:
         raise RuntimeError("no backbone Conv nodes found; check the exported node names")
-    quantize_static(
+    quantize_dynamic(
         str(pre),
         str(dst),
-        Reader(calib_images),
-        quant_format=QuantFormat.QDQ,
         op_types_to_quantize=["Conv"],
         nodes_to_quantize=backbone_convs,
-        activation_type=QuantType.QUInt8,
-        weight_type=QuantType.QInt8,
-        per_channel=True,
+        weight_type=QuantType.QUInt8,
     )
     pre.unlink(missing_ok=True)
     return Path(dst)
