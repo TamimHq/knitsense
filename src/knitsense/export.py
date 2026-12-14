@@ -7,7 +7,10 @@ Variants
     fp32  exact export
     fp16  weights and compute in half precision (inputs/outputs stay float32)
     int8  static QDQ quantization of the backbone convolutions only, calibrated on
-          defect-free tiles. The Mahalanobis part stays float: it's sensitive and tiny.
+          defect-free tiles. Everything after the backbone (Mahalanobis distance, blur, max)
+          stays float. Note the blur is itself a Conv, so selecting by op type alone is not
+          enough: quantized, it clips every anomaly map at the largest value seen on
+          defect-free calibration tiles, and all image scores become equal.
 """
 
 from __future__ import annotations
@@ -69,12 +72,19 @@ def to_int8(src: str | Path, dst: str | Path, calib_images: np.ndarray) -> Path:
 
     pre = Path(dst).with_suffix(".pre.onnx")
     quant_pre_process(str(src), str(pre), skip_symbolic_shape=True)
+    import onnx
+
+    # Only the backbone's convolutions. The scoring head's blur Conv must stay float.
+    backbone_convs = [n.name for n in onnx.load(str(pre)).graph.node if n.op_type == "Conv" and n.name.startswith("/embedder/backbone/")]
+    if not backbone_convs:
+        raise RuntimeError("no backbone Conv nodes found; check the exported node names")
     quantize_static(
         str(pre),
         str(dst),
         Reader(calib_images),
         quant_format=QuantFormat.QDQ,
         op_types_to_quantize=["Conv"],
+        nodes_to_quantize=backbone_convs,
         activation_type=QuantType.QUInt8,
         weight_type=QuantType.QInt8,
         per_channel=True,
