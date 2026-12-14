@@ -100,3 +100,38 @@ def test_onnx_roundtrip(tmp_path):
     o_map, o_score = ex.session(path).run(None, {ex.INPUT: x.numpy()})
     assert np.allclose(o_score, t_score.numpy(), rtol=1e-3, atol=1e-3)
     assert np.allclose(o_map, t_map.numpy(), rtol=1e-3, atol=1e-2)
+
+
+def test_separable_blur_matches_2d_gaussian():
+    """The scorer's two 1D blur passes must equal the original 33x33 2D Gaussian."""
+    import torch.nn.functional as F
+
+    from knitsense.padim_lite import gaussian_kernel
+
+    torch.manual_seed(0)
+    k2 = gaussian_kernel(4.0)
+    k, pad = k2.shape[-1], k2.shape[-1] // 2
+    k1 = k2[0, 0].sum(1)
+    x = F.pad(torch.rand(2, 1, 64, 64), (pad, pad, pad, pad), mode="reflect")
+    ref = F.conv2d(x, k2)
+    sep = F.conv2d(F.conv2d(x, k1.view(1, 1, k, 1)), k1.view(1, 1, 1, k))
+    assert torch.allclose(sep, ref, atol=1e-6)
+
+
+def test_int8_export_does_not_collapse(tmp_path):
+    """Regression: quantizing the blur Conv clipped every map, so all image scores tied (AUROC 0.5)."""
+    pytest.importorskip("onnxruntime")
+    from knitsense import export as ex
+
+    torch.manual_seed(0)
+    model = PadimLite(PadimConfig("mobilenetv3_large_100", n_features=20, cov_mode="per_position", pretrained=False), "cpu")
+    model.fit([(torch.rand(8, 3, 256, 256) * 0.1 + 0.45,)])
+    p32 = ex.export_onnx(model.scorer(), tmp_path / "m.onnx")
+    calib = (np.random.default_rng(0).random((8, 3, 256, 256)) * 0.1 + 0.45).astype(np.float32)
+    p8 = ex.to_int8(p32, tmp_path / "m8.onnx", calib)
+    x = np.random.default_rng(1).random((6, 3, 256, 256)).astype(np.float32)
+    x[3:, :, 100:140, 100:140] = 1.0  # bright defects on half the inputs
+    s32 = ex.session(p32).run(None, {ex.INPUT: x})[1]
+    s8 = ex.session(p8).run(None, {ex.INPUT: x})[1]
+    assert len(np.unique(s8.round(4))) == len(s8)  # no tied scores
+    assert np.corrcoef(s32, s8)[0, 1] > 0.9
