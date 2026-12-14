@@ -173,12 +173,18 @@ class PadimScorer(nn.Module):
         if self.shared:
             m = torch.matmul(delta, self.inv_cov)  # (B, P, d)
         else:
-            m = torch.einsum("bpd,pde->bpe", delta, self.inv_cov)
+            # batched MatMul (P,B,d) @ (P,d,d): same result as einsum("bpd,pde->bpe"), ~3x faster in ONNX Runtime
+            m = torch.matmul(delta.transpose(0, 1), self.inv_cov).transpose(0, 1)
         dist = torch.sqrt(torch.clamp((m * delta).sum(-1), min=0.0))  # (B, P)
         amap = dist.reshape(b, 1, h, w)
         amap = F.interpolate(amap, size=(self.image_size, self.image_size), mode="bilinear", align_corners=False)
-        pad = self.blur.shape[-1] // 2
-        amap = F.conv2d(F.pad(amap, (pad, pad, pad, pad), mode="reflect"), self.blur)
+        k = self.blur.shape[-1]
+        pad = k // 2
+        # The Gaussian is separable (outer product of a 1D kernel): two 1D passes give the same map
+        # with 2k instead of k*k multiplies per pixel. The 33x33 2D blur was over half the latency.
+        k1 = self.blur[0, 0].sum(1)
+        amap = F.pad(amap, (pad, pad, pad, pad), mode="reflect")
+        amap = F.conv2d(F.conv2d(amap, k1.view(1, 1, k, 1)), k1.view(1, 1, 1, k))
         score = amap.amax(dim=(1, 2, 3))
         return amap, score
 
