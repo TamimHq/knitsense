@@ -34,7 +34,7 @@ Image AUROC, models trained only on defect-free tiles ([full table](results/base
 
 \* per-fabric models. Key finding: **one model per fabric** beats one shared model, and **PaDiM** matches PatchCore per fabric at a fraction of the cost, so it's the candidate for the phone.
 
-**Phone model (Phase 4, [details](results/mobile_model.md)):** PaDiM rebuilt with a pruned MobileNetV3 and 50 feature channels: **45 MB instead of 177 MB, and more accurate** (0.826 vs 0.788 mean AUROC on AITEX fabrics 01–04). Learns a fabric from as few as **5 good tiles** (0.78). Exported to ONNX with identical outputs, **24 ms per tile** on 4 CPU threads. A compact hybrid variant is **4.9 MB** (0.770).
+**Phone model (Phase 4, [details](results/mobile_model.md)):** PaDiM rebuilt with a pruned MobileNetV3 and 50 feature channels: **45 MB instead of 177 MB, and more accurate** (0.826 vs 0.788 mean AUROC on AITEX fabrics 01–04). Learns a fabric from as few as **5 good tiles** (0.78). Exported to ONNX with identical outputs, **20 ms per tile** on a single CPU thread. A compact hybrid variant is **4.9 MB** (0.770).
 
 ## Target defects
 

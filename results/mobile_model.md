@@ -42,20 +42,22 @@ Rule: smallest config within 0.02 of the best mean AUROC → **mnv3-d50-perpos**
 
 ## Export (mnv3-d50-perpos, fabric_01 profile)
 
-| variant | size MB | image AUROC | pixel AUROC | score corr. vs PyTorch | ms, 1 thread | ms, 4 threads |
+Re-measured 2026-12-14 after PR #1 (separable blur, batched MatMul) and the switch to dynamic int8. Colab T4 runtime, ONNX Runtime CPU, 1 thread (the machine has 2 CPU cores, so 4-thread numbers are oversubscribed and not shown).
+
+| variant | size MB | image AUROC | pixel AUROC | score corr. vs PyTorch | ms/tile, 1 thread | before fixes |
 |:--|--:|--:|--:|--:|--:|--:|
 | PyTorch | 44.97 | 0.935 | 0.979 | 1.000 | | |
-| **ONNX fp32** | 44.97 | 0.935 | 0.979 | 1.000 | 50.0 | 24.0 |
-| ONNX fp16 | 43.42 | 0.936 | 0.979 | 1.000 | 49.2 | 23.9 |
-| ONNX int8 | 42.85 | 0.500 | 0.825 | n/a | 223.1 | 70.4 |
+| **ONNX fp32** | 44.97 | **0.935** | 0.979 | 1.000 | **20.3** | 50.0 |
+| ONNX fp16 | 43.42 | 0.936 | 0.979 | 1.000 | 22.1 | 49.2 |
+| ONNX int8 (dynamic) | 42.74 | 0.851 | 0.954 | 0.919 | 52.6 | 223 (AUROC 0.50) |
 
-> **Update 2026-12-14:** PR #1 found that the int8 collapse came from quantizing the final blur `Conv` (every map clipped at the calibration maximum, all scores tied), and made the scoring head about **3× faster** with identical outputs (separable blur, batched MatMul; per-position fp32 35 → 11 ms on one test CPU thread). Follow-up check: with the blur excluded, *static* int8 still clips defect activations inside the backbone, because calibration sees only defect-free tiles (fp32 defect score 16.2 → static int8 2.7, the same as good tiles). Static int8 is fundamentally unsuited to anomaly detection. `to_int8` now uses **dynamic** int8 (ranges measured per image), which keeps defect scores intact (16.9) at the same file size, but is still ~2.5× slower than fp32 on x86. The export table above predates both changes; re-run section 7 of `04_mobile_model.ipynb` for current numbers.
+> **Update 2026-12-14:** PR #1 found that the int8 collapse came from quantizing the final blur `Conv` (every map clipped at the calibration maximum, all scores tied), and made the scoring head about **3× faster** with identical outputs (separable blur, batched MatMul; per-position fp32 35 → 11 ms on one test CPU thread). Follow-up check: with the blur excluded, *static* int8 still clips defect activations inside the backbone, because calibration sees only defect-free tiles (fp32 defect score 16.2 → static int8 2.7, the same as good tiles). Static int8 is fundamentally unsuited to anomaly detection. `to_int8` now uses **dynamic** int8 (ranges measured per image), which keeps defect scores intact (16.9) at the same file size, but is still ~2.5× slower than fp32 on x86. The export table above is the re-measured result on the real model: fp32 2.5× faster with identical accuracy; dynamic int8 no longer collapses but loses 0.08 AUROC and is slower, so it is not used.
 
 ## Findings
 
 1. **Smaller and better.** MobileNetV3 with 50 channels (45 MB) beats the original PaDiM (177 MB): 0.826 vs 0.788 mean AUROC, and runs faster on CPU (48 vs 66 ms).
 2. **Few-shot works.** With only **5** good tiles the phone model matches the original PaDiM trained on all tiles (0.78 vs 0.79), and fits in under a second. This makes "teach a new fabric from a few photos" practical.
-3. **ONNX fp32 export is exact** (identical scores) at 24 ms/tile on 4 CPU threads. fp16 saves almost nothing here (the covariance stays fp32 by design). int8 must be dynamic, not calibrated (see update above); it is smaller but slower than fp32 on x86. Ship **fp32**; measure dynamic int8 on the phone.
+3. **ONNX fp32 export is exact** (identical scores) at **20 ms/tile on one CPU thread** after PR #1. fp16 saves almost nothing here (the covariance stays fp32 by design). int8 must be dynamic, not calibrated (see update above); even then it loses 0.08 AUROC, is 2.5× slower and only 5% smaller. Ship **fp32**.
 4. **One shared covariance is not enough on AITEX.** It matches per-position on carpet and fabric 01, but drops to ~0.70 on fabrics 02–04 while pixel AUROC stays high (0.93): defects are still found, but good tiles get higher maxima.
    **Hybrid** (per-position mean + one shared covariance) recovers part of the gap: 0.736 → **0.770** (mnv3-d100, 4.9 MB, 1.7 MB per fabric profile). So position-dependent offsets from CNN padding are real, but the *covariance* also varies by position, which only the per-position model captures. On a uniform knit (fabric 01) all three modes score 0.92–0.94.
 5. **Remaining false alarms are fabric edges (selvage) and bright marks**: unusual, but not labelled as defects in AITEX. Phone photos of the fabric interior should avoid most of these.
